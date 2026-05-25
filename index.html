@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TRACKER</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #000000;
+        color: #ffffff;
+        max-width: 500px;
+        margin: 40px auto;
+        padding: 20px;
+      }
+      h1 {
+        font-size: 1.8rem;
+        font-weight: 800;
+        letter-spacing: -0.05em;
+        margin-bottom: 5px;
+        outline: none;
+        border-bottom: 2px dashed transparent;
+        display: inline-block;
+      }
+      h1:focus {
+        border-bottom-color: #ffffff;
+      }
+      .subtitle {
+        font-size: 0.75rem;
+        color: #666666;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 25px;
+      }
+      .setup-group {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 30px;
+      }
+      input[type="number"] {
+        border: 2px solid #ffffff;
+        background: #000000;
+        color: #ffffff;
+        padding: 8px;
+        font-size: 1rem;
+        width: 80px;
+        text-align: center;
+        font-weight: bold;
+        outline: none;
+      }
+      button {
+        background: #ffffff;
+        color: #000000;
+        border: none;
+        padding: 8px 16px;
+        font-size: 0.9rem;
+        font-weight: bold;
+        cursor: pointer;
+        text-transform: uppercase;
+        transition: background 0.1s;
+      }
+      button:hover {
+        background: #cccccc;
+      }
+      .progress-container {
+        margin-bottom: 20px;
+        font-weight: bold;
+        font-size: 0.9rem;
+      }
+      .progress-bar-bg {
+        background: #222222;
+        height: 6px;
+        width: 100%;
+        margin-top: 5px;
+        position: relative;
+      }
+      .progress-bar-fill {
+        background: #ffffff;
+        height: 100%;
+        width: 0%;
+        transition: width 0.2s ease;
+      }
+
+      /* Tunnel Vision Target Style */
+      .next-target-box {
+        background: #111111;
+        border: 1px solid #333333;
+        padding: 12px;
+        font-size: 0.85rem;
+        font-weight: bold;
+        letter-spacing: 0.05em;
+        margin-bottom: 25px;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+      }
+      .next-target-box span {
+        color: #888888;
+      }
+
+      .days-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+      }
+      .day-box {
+        border: 2px solid #ffffff;
+        background: #000000;
+        color: #ffffff;
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+        user-select: none;
+        transition:
+          transform 0.05s ease,
+          background 0.1s;
+      }
+      /* Mechanical click feeling */
+      .day-box:active {
+        transform: scale(0.92);
+      }
+      .day-box.checked {
+        background: #ffffff;
+        color: #000000;
+        text-decoration: line-through;
+      }
+      .footer-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 40px;
+      }
+      .reset-btn {
+        background: transparent;
+        color: #ff4444;
+        border: 1px solid #ff4444;
+        padding: 6px 12px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        font-weight: bold;
+        text-transform: uppercase;
+      }
+      .reset-btn:hover {
+        background: #220000;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Content Editable Title -->
+    <h1 id="trackerTitle" contenteditable="true" spellcheck="false">TRACKER</h1>
+    <div class="subtitle" id="titleHint">
+      Tap text above to rename your goal
+    </div>
+
+    <div class="setup-group" id="setupForm">
+      <input type="number" id="dayInput" min="1" max="365" value="15" />
+      <button onclick="createNewTracker()">Create</button>
+    </div>
+
+    <div id="trackerArea" style="display: none">
+      <div class="progress-container">
+        PROGRESS: <span id="progressPercent">0%</span>
+        <div class="progress-bar-bg">
+          <div id="progressBar" class="progress-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Dynamic Tunnel Vision Banner -->
+      <div class="next-target-box" id="targetBox">
+        NEXT TARGET: <span id="nextTargetText">...</span>
+      </div>
+
+      <div class="days-grid" id="daysGrid"></div>
+
+      <div class="footer-actions">
+        <button class="reset-btn" onclick="clearTracker()">Wipe Tracker</button>
+      </div>
+    </div>
+
+    <script>
+      let totalDays = 0;
+      let checkedDays = [];
+
+      // Save custom title changes live
+      const titleEl = document.getElementById("trackerTitle");
+      titleEl.addEventListener("input", () => {
+        localStorage.setItem("tracker_customTitle", titleEl.innerText);
+      });
+
+      window.onload = function () {
+        // Load custom title if exists
+        if (localStorage.getItem("tracker_customTitle")) {
+          titleEl.innerText = localStorage.getItem("tracker_customTitle");
+        }
+
+        // Load tracker data
+        if (localStorage.getItem("tracker_totalDays")) {
+          totalDays = parseInt(localStorage.getItem("tracker_totalDays"));
+          checkedDays =
+            JSON.parse(localStorage.getItem("tracker_checkedDays")) || [];
+          document.getElementById("dayInput").value = totalDays;
+          renderTracker();
+        }
+      };
+
+      function createNewTracker() {
+        totalDays = parseInt(document.getElementById("dayInput").value) || 0;
+        if (totalDays <= 0) return;
+        checkedDays = [];
+        localStorage.setItem("tracker_totalDays", totalDays);
+        localStorage.setItem(
+          "tracker_checkedDays",
+          JSON.stringify(checkedDays),
+        );
+        renderTracker();
+      }
+
+      function renderTracker() {
+        document.getElementById("trackerArea").style.display = "block";
+        document.getElementById("titleHint").style.display = "none"; // Clean up UI once tracking
+
+        const grid = document.getElementById("daysGrid");
+        grid.innerHTML = "";
+        for (let i = 1; i <= totalDays; i++) {
+          const box = document.createElement("div");
+          box.className = "day-box";
+          if (checkedDays.includes(i)) {
+            box.classList.add("checked");
+          }
+          box.innerText = i;
+          box.onclick = () => toggleDay(box, i);
+          grid.appendChild(box);
+        }
+        updateProgress();
+      }
+
+      function toggleDay(box, dayNum) {
+        box.classList.toggle("checked");
+        if (box.classList.contains("checked")) {
+          if (!checkedDays.includes(dayNum)) checkedDays.push(dayNum);
+        } else {
+          checkedDays = checkedDays.filter((d) => d !== dayNum);
+        }
+        localStorage.setItem(
+          "tracker_checkedDays",
+          JSON.stringify(checkedDays),
+        );
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const checkedCount = checkedDays.length;
+        const percent =
+          totalDays > 0 ? Math.round((checkedCount / totalDays) * 100) : 0;
+        document.getElementById("progressPercent").innerText = percent + "%";
+        document.getElementById("progressBar").style.width = percent + "%";
+
+        // Calculate exact milestones
+        const q1 = Math.round(totalDays * 0.25);
+        const q2 = Math.round(totalDays * 0.5);
+        const q3 = Math.round(totalDays * 0.75);
+
+        // Tunnel Vision Brain Logic: Determine the single next goal
+        const targetTextEl = document.getElementById("nextTargetText");
+        if (checkedCount < q1) {
+          targetTextEl.innerHTML = `Day ${q1} <span>(¼ Clear)</span>`;
+        } else if (checkedCount < q2) {
+          targetTextEl.innerHTML = `Day ${q2} <span>(½ Midpoint)</span>`;
+        } else if (checkedCount < q3) {
+          targetTextEl.innerHTML = `Day ${q3} <span>(¾ Home Stretch)</span>`;
+        } else if (checkedCount < totalDays) {
+          targetTextEl.innerHTML = `Day ${totalDays} <span>(★ Finish Line)</span>`;
+        } else {
+          targetTextEl.innerHTML = `ALL CLEAR. YOU WIN.`;
+          document.getElementById("targetBox").style.borderColor = "#ffffff";
+        }
+      }
+
+      function clearTracker() {
+        if (confirm("Wipe everything and start over?")) {
+          localStorage.removeItem("tracker_totalDays");
+          localStorage.removeItem("tracker_checkedDays");
+          localStorage.removeItem("tracker_customTitle");
+          titleEl.innerText = "TRACKER";
+          document.getElementById("trackerArea").style.display = "none";
+          document.getElementById("titleHint").style.display = "block";
+          document.getElementById("dayInput").value = 15;
+        }
+      }
+    </script>
+  </body>
+</html>
